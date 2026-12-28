@@ -1,7 +1,37 @@
 package main
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
-func TestReverseRunes(t *testing.T) {
+func TestEntersAndLeaves(t *testing.T) {
+	subject := newChatroom("testId", "lobby")
 
+	go subject.start()
+
+	clientId := "testClient"
+	client := &Client{id: clientId, state: ClientActive, send: make(chan Message, 5)}
+
+	subject.enter <- client
+
+	want := client
+	got := subject.clients[clientId]
+
+	if 1 != len(subject.clients) {
+		t.Error("client list was different than expected")
+	}
+
+	if want != got || got.room != subject {
+		t.Errorf("Registered client was meant to be %s but is %s", got.id, want.id)
+	}
+
+	subject.leave <- client
+
+	// flow carries on and unregistering happens after test assertion is checked unless additional wait is added
+	time.Sleep(100 * time.Millisecond)
+
+	if 0 != len(subject.clients) {
+		t.Error("client list was different than expected")
+	}
 }

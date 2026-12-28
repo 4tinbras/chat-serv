@@ -35,14 +35,17 @@ func newNexus() *Nexus {
 /** Starts wrapper for all chatrooms - creates default room and handles clients connecting for the first time by adding them to default chat room
  */
 func (nexus *Nexus) start() {
+
+	go nexus.chatrooms["lobby"].start()
+
 	for {
 		select {
 		case client := <-nexus.register:
 			fmt.Printf("Opening channel for %s\n", client.id)
 			client.state = ClientActive
 			nexus.clients[client.id] = client
-			nexus.chatrooms["lobby"].clients[client.id] = client
-			client.room = nexus.chatrooms["lobby"]
+
+			nexus.chatrooms["lobby"].enter <- client
 
 		case client := <-nexus.unregister:
 			if _, ok := nexus.clients[client.id]; ok && ClientActive == nexus.clients[client.id].state {
