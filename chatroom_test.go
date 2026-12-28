@@ -35,3 +35,22 @@ func TestEntersAndLeaves(t *testing.T) {
 		t.Error("client list was different than expected")
 	}
 }
+
+func TestHandlingValidMessage(t *testing.T) {
+	subject := newChatroom("testId", "lobby")
+
+	go subject.start()
+
+	clientId := "testClient"
+	client := &Client{id: clientId, state: ClientActive, send: make(chan Message, 5)}
+
+	subject.enter <- client
+
+	subject.broadcast <- *newMessage("test message", clientId)
+
+	got := <-subject.clients[clientId].send // <- refactor to mock client and verify that method was called
+
+	if got.Content != "test message" || got.Author != clientId {
+		t.Error("Received invalid message")
+	}
+}
