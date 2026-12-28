@@ -42,6 +42,8 @@ func (nexus *Nexus) start() {
 			client.state = ClientActive
 			nexus.clients[client.id] = client
 			nexus.chatrooms["lobby"].clients[client.id] = client
+			client.room = nexus.chatrooms["lobby"]
+
 		case client := <-nexus.unregister:
 			if _, ok := nexus.clients[client.id]; ok && ClientActive == nexus.clients[client.id].state {
 				fmt.Printf("Closing channel %s\n", client.id)
