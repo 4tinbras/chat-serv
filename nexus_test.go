@@ -2,9 +2,10 @@ package main
 
 import (
 	"testing"
+	"time"
 )
 
-func TestRegisteringNewClient(t *testing.T) {
+func TestRegisteringAndUnregisteringNewClient(t *testing.T) {
 
 	nexus := newNexus()
 
@@ -28,5 +29,18 @@ func TestRegisteringNewClient(t *testing.T) {
 
 	if ClientActive != got.state {
 		t.Error("Client state was not set to active")
+	}
+
+	nexus.unregister <- client
+
+	// flow carries on and unregistering happens after test assertion is checked unless additional wait is added
+	time.Sleep(100 * time.Millisecond)
+
+	if 1 != len(nexus.clients) {
+		t.Error("client list was different than expected")
+	}
+
+	if ClientUnregistered != got.state {
+		t.Error("Client state was not set to unregistered")
 	}
 }
