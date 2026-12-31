@@ -26,7 +26,9 @@ func TestReadSocket(t *testing.T) {
 			return
 		}
 
-		clientInstance = &Client{id: clientId, nexus: newNexus(), conn: conn, send: make(chan Message, 5)}
+		nexus := newNexus()
+
+		clientInstance = &Client{id: clientId, nexus: nexus, room: nexus.chatrooms["lobby"], conn: conn, send: make(chan Message, 5)}
 
 		go clientInstance.readSocket()
 	}))

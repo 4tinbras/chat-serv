@@ -65,9 +65,9 @@ func (client *Client) readSocket() {
 
 		var wrappedMessage = newMessage(string(message), client.id)
 
-		fmt.Printf("Client sends to nexus message %s\n", message)
+		fmt.Printf("Client sends to chatroom: %s message %s\n", client.room.name, message)
 
-		client.nexus.chatrooms["lobby"].broadcast <- *wrappedMessage
+		client.room.broadcast <- *wrappedMessage
 	}
 }
 
