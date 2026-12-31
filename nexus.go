@@ -6,10 +6,6 @@ import (
 	"github.com/google/uuid"
 )
 
-type contexted interface {
-	start()
-}
-
 /** Nexus is an instance grouping chatrooms and a gateway to accessing them.
  */
 type Nexus struct {
