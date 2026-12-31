@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -50,7 +51,23 @@ func (client *Client) readSocket() {
 	defer client.cleanupReading()
 
 	for {
+		fmt.Println("Client is reading message from socket")
 
+		_, message, err := client.conn.ReadMessage()
+		if err != nil {
+			fmt.Printf("Error intercepted %s\n", err)
+
+			if websocket.IsUnexpectedCloseError(err, websocket.CloseGoingAway, websocket.CloseAbnormalClosure) {
+				log.Printf("error: %v", err)
+			}
+			break
+		}
+
+		var wrappedMessage = newMessage(string(message), client.id)
+
+		fmt.Printf("Client sends to nexus message %s\n", message)
+
+		client.nexus.chatrooms["lobby"].broadcast <- *wrappedMessage
 	}
 }
 

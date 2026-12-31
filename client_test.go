@@ -12,7 +12,55 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-// ideally that would be decoupled from running actual nexus instance
+// TODO: nexus should be mocked
+// TODO: socket shutdowns after message is consumed
+func TestReadSocket(t *testing.T) {
+	clientId := "clientId"
+
+	var clientInstance *Client
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+
+		if err != nil {
+			return
+		}
+
+		clientInstance = &Client{id: clientId, nexus: newNexus(), conn: conn, send: make(chan Message, 5)}
+
+		go clientInstance.readSocket()
+	}))
+
+	defer server.Close()
+
+	url := "ws" + strings.TrimPrefix(server.URL, "http") + "/connws"
+	client, _, err := websocket.DefaultDialer.Dial(url, nil)
+	if err != nil {
+		t.Fatalf("could not connect to WebSocket server: %v", err)
+	}
+	defer client.Close()
+
+	time.Sleep(100 * time.Millisecond)
+
+	fmt.Println("Sending message")
+	socketMessage := "Test message"
+
+	w, err := client.NextWriter(websocket.TextMessage)
+	w.Write(([]byte)(socketMessage))
+	w.Close()
+
+	broadcastedMsg := <-clientInstance.nexus.chatrooms["lobby"].broadcast
+
+	if err != nil {
+		t.Fatalf("could not read message from WebSocket server: %v", err)
+	}
+
+	if socketMessage != broadcastedMsg.Content {
+		t.Errorf("expected response '%s', but got '%s'", broadcastedMsg.Content, socketMessage)
+	}
+}
+
+// TODO: nexus should be mocked
 func TestWriteToSocket(t *testing.T) {
 	clientId := "clientId"
 
@@ -27,7 +75,6 @@ func TestWriteToSocket(t *testing.T) {
 		clientInstance = &Client{id: clientId, nexus: newNexus(), conn: conn, send: make(chan Message, 5)}
 
 		go clientInstance.writeToSocket()
-		go clientInstance.readSocket()
 	}))
 
 	defer server.Close()
