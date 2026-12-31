@@ -14,14 +14,22 @@ import (
 
 // ideally that would be decoupled from running actual nexus instance
 func TestWriteToSocket(t *testing.T) {
-	nexus := newNexus()
-	go nexus.start()
-
 	clientId := "clientId"
 
+	var clientInstance *Client
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		registerClient(nexus, clientId, w, r)
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+
+		clientInstance = &Client{id: clientId, nexus: newNexus(), conn: conn, send: make(chan Message, 5)}
+
+		go clientInstance.writeToSocket()
+		go clientInstance.readSocket()
 	}))
+
 	defer server.Close()
 
 	url := "ws" + strings.TrimPrefix(server.URL, "http") + "/connws"
@@ -33,7 +41,7 @@ func TestWriteToSocket(t *testing.T) {
 
 	messageToSocket := newMessage("Test message", clientId)
 
-	nexus.clients[clientId].send <- *messageToSocket
+	clientInstance.send <- *messageToSocket
 
 	time.Sleep(100 * time.Millisecond)
 
