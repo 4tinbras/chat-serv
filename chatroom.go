@@ -44,7 +44,7 @@ func (chatroom *Chatroom) start() {
 				delete(chatroom.clients, client.id)
 			}
 		case message := <-chatroom.broadcast:
-			fmt.Printf("Message received in room %s\n", message.Id)
+			fmt.Printf("Message %s received in room %s\n", message.Id, chatroom.name)
 
 			message.State = messageAcknowledged
 			message.Timestamp = time.Now().Unix()
