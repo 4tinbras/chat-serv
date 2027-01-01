@@ -1,7 +1,11 @@
 package main
 
 import (
+	"bufio"
+	"encoding/json"
 	"fmt"
+	"log"
+	"os"
 	"time"
 )
 
@@ -10,28 +14,38 @@ type Starter interface {
 }
 
 type Chatroom struct {
-	id        string
-	name      string
-	clients   map[string]*Client
-	enter     chan *Client
-	leave     chan *Client
-	broadcast chan Message
+	id         string
+	name       string
+	clients    map[string]*Client
+	enter      chan *Client
+	leave      chan *Client
+	broadcast  chan Message
+	backupPath string
+	stop       chan string
 }
 
 func newChatroom(id string, name string) *Chatroom {
 	return &Chatroom{
-		id:        id,
-		name:      name,
-		enter:     make(chan *Client),
-		leave:     make(chan *Client),
-		clients:   make(map[string]*Client),
-		broadcast: make(chan Message, 5),
+		id:         id,
+		name:       name,
+		enter:      make(chan *Client),
+		leave:      make(chan *Client),
+		clients:    make(map[string]*Client),
+		broadcast:  make(chan Message, 5),
+		backupPath: os.TempDir() + "/" + name,
+		stop:       make(chan string),
 	}
 }
 
 /**Starts listening for joiners and leavers of the rooms, backups content in a file
  */
 func (chatroom *Chatroom) start() {
+	f, err := os.OpenFile(chatroom.backupPath, os.O_APPEND|os.O_WRONLY|os.O_CREATE, 0600)
+
+	check(err)
+	defer f.Close()
+
+forloop:
 	for {
 		select {
 		case client := <-chatroom.enter:
@@ -49,6 +63,16 @@ func (chatroom *Chatroom) start() {
 			message.State = messageAcknowledged
 			message.Timestamp = time.Now().Unix()
 
+			marshalled, err := json.Marshal(message)
+			check(err)
+
+			if _, err = f.Write(marshalled); err != nil {
+				panic(err)
+			}
+			if _, err = f.Write(newline); err != nil {
+				panic(err)
+			}
+
 			for clientId := range chatroom.clients {
 				if ClientActive == chatroom.clients[clientId].state {
 					select {
@@ -61,6 +85,38 @@ func (chatroom *Chatroom) start() {
 					}
 				}
 			}
+		case stop := <-chatroom.stop:
+			fmt.Printf("Stopping the loop due to %s\n", stop)
+			break forloop
 		}
+	}
+}
+
+func (chatroom *Chatroom) readBackupFile() []Message {
+	file, err := os.Open(chatroom.backupPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer file.Close()
+
+	backedupMessages := make([]Message, 0)
+	var currentLine string
+
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		currentLine = scanner.Text()
+		fmt.Println(currentLine)
+
+		var currentMessage Message
+		json.Unmarshal(([]byte)(currentLine), &currentMessage)
+		backedupMessages = append(backedupMessages, currentMessage)
+	}
+
+	return backedupMessages
+}
+
+func check(e error) {
+	if e != nil {
+		panic(e)
 	}
 }

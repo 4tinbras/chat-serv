@@ -37,7 +37,10 @@ func TestEntersAndLeaves(t *testing.T) {
 }
 
 func TestHandlingValidMessage(t *testing.T) {
+
 	subject := newChatroom("testId", "lobby")
+	backupFilePath := t.TempDir() + "/" + subject.name
+	subject.backupPath = backupFilePath
 
 	go subject.start()
 
@@ -53,4 +56,16 @@ func TestHandlingValidMessage(t *testing.T) {
 	if got.Content != "test message" || got.Author != clientId {
 		t.Error("Received invalid message")
 	}
+
+	subject.broadcast <- *newMessage("test message", clientId)
+
+	truaVal := "Test needs"
+	subject.stop <- truaVal
+
+	messages := subject.readBackupFile()
+
+	if 2 != len(messages) {
+		t.Error("Backup should have different message count")
+	}
+
 }
